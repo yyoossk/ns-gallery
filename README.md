@@ -76,6 +76,8 @@ On Android, the APK is downloaded and the install screen opens.
 
 ## Notes
 
+- It cannot be used with EmuNAND
+
 - If you stop the FTP server, the app can no longer connect
 
 - The IP address and language are remembered from the last time
@@ -159,6 +161,8 @@ Windows 版は exe を差し替えて自動で再起動します。
 Android 版は APK をダウンロードして、インストール画面が開きます。
 
 ## 注意
+
+- EmuNAND では使えません
 
 - FTP サーバーを止めると接続できなくなります
 
