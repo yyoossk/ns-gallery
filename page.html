@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NS Gallery</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#1c1e21;--muted:#5f6368;--line:#d8dce1;--accent:#0b57d0;--danger:#b3261e;--accent-soft:#e8f0fe}
+@media (prefers-color-scheme:dark){:root{--bg:#17181a;--card:#232527;--text:#e8eaed;--muted:#9aa0a6;--line:#3c4043;--accent:#8ab4f8;--danger:#f28b82;--accent-soft:#303a4d}}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI","Yu Gothic UI","Meiryo UI",sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}
+header .build{color:var(--muted);font-size:12px}
+header .sp{flex:1}
+button{font:inherit;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer}
+button:hover{background:var(--accent-soft)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--danger);border-color:var(--danger)}
+button:disabled{opacity:.5;cursor:default}
+main{max-width:1080px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 8px;font-size:16px}
+.muted{color:var(--muted);font-size:13px}
+ol.steps{margin:8px 0;padding-left:22px;font-size:14px;line-height:1.7}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=number],input[type=month],select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
+#ip{width:180px}
+.status{margin-top:10px;font-size:14px;min-height:20px}
+.status.err{color:var(--danger)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.item{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.item .thumb{width:100%;height:130px;object-fit:cover;display:block;background:#0002;cursor:pointer}
+.item .vthumb{width:100%;height:130px;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;background:#101418;color:#e8eaed;cursor:pointer;font-size:14px}
+.item .vthumb .play{font-size:30px;line-height:1}
+.item .meta{padding:8px}
+.item .name{font-size:12px;word-break:break-all;line-height:1.4;min-height:34px}
+.item .sub{font-size:11px;color:var(--muted);margin-top:2px}
+.item .ops{display:flex;gap:6px;margin-top:8px;align-items:center}
+.item .ops button{padding:4px 10px;font-size:12px}
+.item input[type=checkbox]{width:18px;height:18px}
+.galrow{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--card);cursor:pointer}
+.galrow .rname{flex:1;font-size:13px;word-break:break-all}
+.galrow .rdate,.galrow .rsize{font-size:12px;color:var(--muted);white-space:nowrap}
+.galrow input[type=checkbox]{width:18px;height:18px}
+.galrow button{padding:4px 10px;font-size:12px}
+.pages{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.pages button{padding:4px 12px}
+.pages button.cur{background:var(--accent);border-color:var(--accent);color:#fff}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.modal-bg.open{display:flex}
+.modal{background:var(--card);color:var(--text);border-radius:12px;max-width:92vw;max-height:92vh;overflow:auto;padding:16px;text-align:center}
+.modal img.view,.modal video.view{max-width:86vw;max-height:70vh;display:block;margin:0 auto}
+.modal .ops{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.modal .info{font-size:13px;color:var(--muted);margin-top:8px;word-break:break-all;white-space:pre-line;text-align:left}
+.modal p.msg{font-size:14px;line-height:1.6;white-space:pre-wrap;text-align:left;max-width:520px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>NS Gallery</h1>
+  <span class="build">build __BUILD__</span>
+  <span class="sp"></span>
+  <select id="lang-sel" aria-label="Language">
+    <option value="ja">日本語</option>
+    <option value="en">English</option>
+    <option value="fr">Français</option>
+    <option value="de">Deutsch</option>
+    <option value="it">Italiano</option>
+    <option value="es">Español</option>
+    <option value="ru">Русский</option>
+    <option value="pt">Português</option>
+    <option value="pl">Polski</option>
+    <option value="ko">한국어</option>
+    <option value="zh-Hans">简体中文</option>
+    <option value="zh-Hant">繁體中文</option>
+  </select>
+  <button id="btn-home" class="hidden" data-i18n="home">ホーム</button>
+  <button id="btn-quit" data-i18n="quit">終了</button>
+</header>
+<main>
+  <section id="page-home">
+    <div class="card">
+      <h2 data-i18n="title">Switch のアルバムを見る</h2>
+      <p class="muted" data-i18n="intro">初代 Switch の SD カードのアルバム (Nintendo/Album) にある写真と動画を表示します。表示したものはダウンロードできます。</p>
+      <ol class="steps">
+        <li data-i18n="step1">初代 Switch で sys-ftpd などの FTP サーバーを有効にします (ポート 5000)</li>
+        <li data-i18n="step2">本体と PC / スマホを同じ Wi-Fi につなぎます</li>
+        <li data-i18n="step3">本体の IP アドレスを下に入れて「読み込む」を押します</li>
+      </ol>
+      <div class="row">
+        <label><span data-i18n="ip">IP</span> <input type="text" id="ip" placeholder="192.168.1.10" inputmode="decimal"></label>
+        <button class="primary" id="btn-load" data-i18n="load">読み込む</button>
+        <button id="btn-ip-save" data-i18n="ipSave">IPを保存</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label><span data-i18n="ipSavedH">保存済み IP</span> <select id="ipsel"></select></label>
+        <button id="btn-ip-del" data-i18n="del">削除</button>
+      </div>
+      <div class="status" id="home-status"></div>
+      <p class="muted" data-i18n="note">見られるのは SD カードのアルバムだけです。本体保存メモリーのアルバムは FTP では取り出せません。FTP サーバーを止めると接続できなくなります。</p>
+    </div>
+  </section>
+
+  <section id="page-gallery" class="hidden">
+    <div class="card">
+      <h2><span data-i18n="gallery">ギャラリー</span> <span class="muted" id="gal-summary"></span></h2>
+      <div class="toolbar">
+        <button id="btn-back" data-i18n="back">戻る</button>
+        <button id="btn-refresh" data-i18n="refresh">更新</button>
+        <select id="ftype">
+          <option value="all" data-i18n="fAll">すべて</option>
+          <option value="photo" data-i18n="fPhoto">写真</option>
+          <option value="video" data-i18n="fVideo">動画</option>
+        </select>
+        <label><span data-i18n="fMonth">年月</span> <input type="month" id="fmonth"></label>
+        <button id="btn-view">一覧</button>
+        <span class="muted" id="sel-count"></span>
+        <button id="btn-zip" disabled data-i18n="zip">選択をダウンロード (ZIP)</button>
+        <button id="btn-clear-sel" disabled data-i18n="clearSel">選択を解除</button>
+      </div>
+      <div class="status" id="gal-status"></div>
+      <div id="grid" class="grid"></div>
+      <div id="list"></div>
+      <div class="pages" id="pages"></div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-bg" id="viewer-bg">
+  <div class="modal">
+    <img class="view" id="viewer-img" alt="">
+    <video class="view" id="viewer-video" controls playsinline></video>
+    <div class="info" id="viewer-info"></div>
+    <div class="ops">
+      <button id="btn-view-dl" data-i18n="download">ダウンロード</button>
+      <button id="btn-view-close" data-i18n="close">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="dlg-bg">
+  <div class="modal">
+    <p class="msg" id="dlg-msg"></p>
+    <div class="ops">
+      <button id="dlg-cancel" data-i18n="cancel">キャンセル</button>
+      <button id="dlg-ok" class="primary">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="dl-bg">
+  <div class="modal">
+    <p class="msg" id="dl-msg"></p>
+  </div>
+</div>
+
+<div class="modal-bg" id="upd-bg">
+  <div class="modal">
+    <p class="msg" id="upd-line1" style="text-align:center;font-weight:bold"></p>
+    <p class="msg" id="upd-line2" style="text-align:center"></p>
+    <div class="ops">
+      <button id="upd-later" data-i18n="updLater">あとで</button>
+      <button id="upd-now" class="primary" data-i18n="updNow">更新する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+var I18N = {
+"ja":{home:"ホーム",quit:"終了",title:"Switch のアルバムを見る",intro:"初代 Switch の SD カードのアルバム (Nintendo/Album) にある写真と動画を表示します。表示したものはダウンロードできます。",step1:"初代 Switch で sys-ftpd などの FTP サーバーを有効にします (ポート 5000)",step2:"本体と PC / スマホを同じ Wi-Fi につなぎます",step3:"本体の IP アドレスを下に入れて「読み込む」を押します",ip:"IP",load:"読み込む",note:"見られるのは SD カードのアルバムだけです。本体保存メモリーのアルバムは FTP では取り出せません。FTP サーバーを止めると接続できなくなります。",gallery:"ギャラリー",summary:"写真 {p} 件 · 動画 {v} 件",back:"戻る",refresh:"更新",fAll:"すべて",fPhoto:"写真",fVideo:"動画",fMonth:"年月",viewGrid:"グリッド",viewList:"一覧",selCount:"選択 {n} 件",zip:"選択をダウンロード (ZIP)",clearSel:"選択を解除",empty:"写真と動画がありません (jpg / png / mp4 のみ表示します)",download:"ダウンロード",del:"削除",close:"閉じる",cancel:"キャンセル",ok:"OK",loading:"読み込み中…",loadFail:"読み込めませんでした",ipRequired:"IP アドレスを入れてください",errConnect:"接続できませんでした。FTP サーバー (sys-ftpd など) が動いているか、IP アドレスを確認してください",errNoFolder:"Nintendo/Album フォルダが見つかりませんでした",errBadIp:"IP アドレスが正しくありません",errList:"一覧の取得に失敗しました",errBadFile:"ファイルが正しくありません",errNoSel:"ファイルが選ばれていません",dlMsg:"{name} をダウンロードしています…",dlDone:"ダウンロードしました",dlFail:"ダウンロードできませんでした",quitMsg:"終了しました。この画面は閉じてください。",dDate:"撮影日時",dSize:"サイズ",dUnknown:"日時不明",srcSD:"SD カード"},
+"en":{home:"Home",quit:"Quit",title:"View the Switch album",intro:"Shows photos and videos in the album (Nintendo/Album) on your Nintendo Switch's SD card. You can download what is shown.",step1:"Enable an FTP server such as sys-ftpd on the Switch (port 5000)",step2:"Connect the console and your PC / phone to the same Wi-Fi",step3:"Enter the console's IP address below and press “Load”",ip:"IP",load:"Load",note:"Only the SD card album can be viewed. The album in the console's internal storage cannot be reached over FTP. Stopping the FTP server disconnects this app.",gallery:"Gallery",summary:"{p} photos · {v} videos",back:"Back",refresh:"Refresh",fAll:"All",fPhoto:"Photos",fVideo:"Videos",fMonth:"Month",viewGrid:"Grid",viewList:"List",selCount:"{n} selected",zip:"Download selected (ZIP)",clearSel:"Clear selection",empty:"No photos or videos (only jpg / png / mp4 are shown)",download:"Download",del:"Delete",close:"Close",cancel:"Cancel",ok:"OK",loading:"Loading…",loadFail:"Could not load",ipRequired:"Enter the IP address",errConnect:"Could not connect. Check that an FTP server (such as sys-ftpd) is running and that the IP address is right",errNoFolder:"The Nintendo/Album folder was not found",errBadIp:"The IP address is not valid",errList:"Could not get the list",errBadFile:"The file is not valid",errNoSel:"No file is selected",dlMsg:"Downloading {name}…",dlDone:"Downloaded",dlFail:"Could not download",quitMsg:"Finished. You can close this screen.",dDate:"Date taken",dSize:"Size",dUnknown:"Date unknown",srcSD:"SD card"},
+"fr":{home:"Accueil",quit:"Quitter",title:"Voir l'album de la Switch",intro:"Affiche les photos et vidéos de l'album (Nintendo/Album) sur la carte SD de votre Nintendo Switch. Vous pouvez télécharger ce qui est affiché.",step1:"Activez un serveur FTP tel que sys-ftpd sur la Switch (port 5000)",step2:"Connectez la console et votre PC / téléphone au même Wi-Fi",step3:"Saisissez l'adresse IP de la console ci-dessous et appuyez sur « Charger »",ip:"IP",load:"Charger",note:"Seul l'album de la carte SD peut être consulté. L'album de la mémoire interne de la console n'est pas accessible en FTP. Arrêter le serveur FTP déconnecte l'application.",gallery:"Galerie",summary:"{p} photos · {v} vidéos",back:"Retour",refresh:"Actualiser",fAll:"Tous",fPhoto:"Photos",fVideo:"Vidéos",fMonth:"Mois",viewGrid:"Grille",viewList:"Liste",selCount:"{n} sélectionné(s)",zip:"Télécharger la sélection (ZIP)",clearSel:"Effacer la sélection",empty:"Aucune photo ni vidéo (seuls jpg / png / mp4 sont affichés)",download:"Télécharger",del:"Supprimer",close:"Fermer",cancel:"Annuler",ok:"OK",loading:"Chargement…",loadFail:"Chargement impossible",ipRequired:"Saisissez l'adresse IP",errConnect:"Connexion impossible. Vérifiez qu'un serveur FTP (tel que sys-ftpd) est en marche et que l'adresse IP est correcte",errNoFolder:"Le dossier Nintendo/Album est introuvable",errBadIp:"L'adresse IP n'est pas valide",errList:"Impossible d'obtenir la liste",errBadFile:"Le fichier n'est pas valide",errNoSel:"Aucun fichier sélectionné",dlMsg:"Téléchargement de {name}…",dlDone:"Téléchargé",dlFail:"Téléchargement impossible",quitMsg:"Terminé. Vous pouvez fermer cet écran.",dDate:"Date de prise",dSize:"Taille",dUnknown:"Date inconnue",srcSD:"Carte SD"},
+"de":{home:"Start",quit:"Beenden",title:"Das Switch-Album ansehen",intro:"Zeigt Fotos und Videos im Album (Nintendo/Album) auf der SD-Karte Ihrer Nintendo Switch. Angezeigte Inhalte können heruntergeladen werden.",step1:"Aktivieren Sie einen FTP-Server wie sys-ftpd auf der Switch (Port 5000)",step2:"Verbinden Sie die Konsole und PC / Handy mit demselben WLAN",step3:"Geben Sie unten die IP-Adresse der Konsole ein und drücken Sie „Laden“",ip:"IP",load:"Laden",note:"Nur das Album auf der SD-Karte kann angesehen werden. Das Album im internen Speicher der Konsole ist per FTP nicht erreichbar. Wenn der FTP-Server gestoppt wird, wird die Verbindung getrennt.",gallery:"Galerie",summary:"{p} Fotos · {v} Videos",back:"Zurück",refresh:"Aktualisieren",fAll:"Alle",fPhoto:"Fotos",fVideo:"Videos",fMonth:"Monat",viewGrid:"Raster",viewList:"Liste",selCount:"{n} ausgewählt",zip:"Auswahl herunterladen (ZIP)",clearSel:"Auswahl aufheben",empty:"Keine Fotos oder Videos (nur jpg / png / mp4 werden angezeigt)",download:"Herunterladen",del:"Löschen",close:"Schließen",cancel:"Abbrechen",ok:"OK",loading:"Wird geladen…",loadFail:"Laden nicht möglich",ipRequired:"Geben Sie die IP-Adresse ein",errConnect:"Keine Verbindung. Prüfen Sie, ob ein FTP-Server (wie sys-ftpd) läuft und die IP-Adresse stimmt",errNoFolder:"Der Ordner Nintendo/Album wurde nicht gefunden",errBadIp:"Die IP-Adresse ist ungültig",errList:"Die Liste konnte nicht abgerufen werden",errBadFile:"Die Datei ist ungültig",errNoSel:"Keine Datei ausgewählt",dlMsg:"{name} wird heruntergeladen…",dlDone:"Heruntergeladen",dlFail:"Herunterladen nicht möglich",quitMsg:"Beendet. Sie können diese Anzeige schließen.",dDate:"Aufnahmedatum",dSize:"Größe",dUnknown:"Datum unbekannt",srcSD:"SD-Karte"},
+"it":{home:"Home",quit:"Esci",title:"Vedi l'album della Switch",intro:"Mostra le foto e i video nell'album (Nintendo/Album) sulla scheda SD della Nintendo Switch. Puoi scaricare ciò che viene mostrato.",step1:"Attiva un server FTP come sys-ftpd sulla Switch (porta 5000)",step2:"Collega la console e il PC / telefono alla stessa rete Wi-Fi",step3:"Inserisci l'indirizzo IP della console qui sotto e premi «Carica»",ip:"IP",load:"Carica",note:"È possibile vedere solo l'album della scheda SD. L'album nella memoria interna della console non è raggiungibile via FTP. Se fermi il server FTP, l'app si disconnette.",gallery:"Galleria",summary:"{p} foto · {v} video",back:"Indietro",refresh:"Aggiorna",fAll:"Tutti",fPhoto:"Foto",fVideo:"Video",fMonth:"Mese",viewGrid:"Griglia",viewList:"Elenco",selCount:"{n} selezionati",zip:"Scarica selezionati (ZIP)",clearSel:"Deseleziona",empty:"Nessuna foto o video (vengono mostrati solo jpg / png / mp4)",download:"Scarica",del:"Elimina",close:"Chiudi",cancel:"Annulla",ok:"OK",loading:"Caricamento…",loadFail:"Caricamento non riuscito",ipRequired:"Inserisci l'indirizzo IP",errConnect:"Connessione non riuscita. Controlla che un server FTP (come sys-ftpd) sia attivo e che l'indirizzo IP sia corretto",errNoFolder:"Cartella Nintendo/Album non trovata",errBadIp:"Indirizzo IP non valido",errList:"Impossibile ottenere l'elenco",errBadFile:"File non valido",errNoSel:"Nessun file selezionato",dlMsg:"Download di {name}…",dlDone:"Scaricato",dlFail:"Download non riuscito",quitMsg:"Fatto. Puoi chiudere questa schermata.",dDate:"Data di scatto",dSize:"Dimensione",dUnknown:"Data sconosciuta",srcSD:"Scheda SD"},
+"es":{home:"Inicio",quit:"Salir",title:"Ver el álbum de la Switch",intro:"Muestra las fotos y los vídeos del álbum (Nintendo/Album) en la tarjeta SD de tu Nintendo Switch. Puedes descargar lo que se muestra.",step1:"Activa un servidor FTP como sys-ftpd en la Switch (puerto 5000)",step2:"Conecta la consola y tu PC / teléfono a la misma red Wi-Fi",step3:"Escribe la dirección IP de la consola abajo y pulsa «Cargar»",ip:"IP",load:"Cargar",note:"Solo se puede ver el álbum de la tarjeta SD. El álbum de la memoria interna de la consola no es accesible por FTP. Si detienes el servidor FTP, la app se desconecta.",gallery:"Galería",summary:"{p} fotos · {v} vídeos",back:"Atrás",refresh:"Actualizar",fAll:"Todo",fPhoto:"Fotos",fVideo:"Vídeos",fMonth:"Mes",viewGrid:"Cuadrícula",viewList:"Lista",selCount:"{n} seleccionados",zip:"Descargar seleccionados (ZIP)",clearSel:"Borrar selección",empty:"No hay fotos ni vídeos (solo se muestran jpg / png / mp4)",download:"Descargar",del:"Eliminar",close:"Cerrar",cancel:"Cancelar",ok:"OK",loading:"Cargando…",loadFail:"No se pudo cargar",ipRequired:"Escribe la dirección IP",errConnect:"No se pudo conectar. Comprueba que un servidor FTP (como sys-ftpd) esté en marcha y que la dirección IP sea correcta",errNoFolder:"No se encontró la carpeta Nintendo/Album",errBadIp:"La dirección IP no es válida",errList:"No se pudo obtener la lista",errBadFile:"El archivo no es válido",errNoSel:"No hay ningún archivo seleccionado",dlMsg:"Descargando {name}…",dlDone:"Descargado",dlFail:"No se pudo descargar",quitMsg:"Terminado. Puedes cerrar esta pantalla.",dDate:"Fecha de captura",dSize:"Tamaño",dUnknown:"Fecha desconocida",srcSD:"Tarjeta SD"},
+"ru":{home:"Главная",quit:"Выход",title:"Просмотр альбома Switch",intro:"Показывает фото и видео из альбома (Nintendo/Album) на SD-карте Nintendo Switch. Показанное можно скачать.",step1:"Включите FTP-сервер, например sys-ftpd, на Switch (порт 5000)",step2:"Подключите консоль и компьютер / телефон к одной сети Wi-Fi",step3:"Введите IP-адрес консоли ниже и нажмите «Загрузить»",ip:"IP",load:"Загрузить",note:"Просматривать можно только альбом на SD-карте. Альбом во внутренней памяти консоли по FTP недоступен. При остановке FTP-сервера приложение отключится.",gallery:"Галерея",summary:"Фото: {p} · Видео: {v}",back:"Назад",refresh:"Обновить",fAll:"Все",fPhoto:"Фото",fVideo:"Видео",fMonth:"Месяц",viewGrid:"Сетка",viewList:"Список",selCount:"Выбрано: {n}",zip:"Скачать выбранное (ZIP)",clearSel:"Сбросить выбор",empty:"Нет фото и видео (показываются только jpg / png / mp4)",download:"Скачать",del:"Удалить",close:"Закрыть",cancel:"Отмена",ok:"OK",loading:"Загрузка…",loadFail:"Не удалось загрузить",ipRequired:"Введите IP-адрес",errConnect:"Не удалось подключиться. Проверьте, что FTP-сервер (например, sys-ftpd) запущен, а IP-адрес указан верно",errNoFolder:"Папка Nintendo/Album не найдена",errBadIp:"Недопустимый IP-адрес",errList:"Не удалось получить список",errBadFile:"Недопустимый файл",errNoSel:"Файл не выбран",dlMsg:"Скачивание {name}…",dlDone:"Скачано",dlFail:"Не удалось скачать",quitMsg:"Готово. Этот экран можно закрыть.",dDate:"Дата съёмки",dSize:"Размер",dUnknown:"Дата неизвестна",srcSD:"SD-карта"},
+"pt":{home:"Início",quit:"Sair",title:"Ver o álbum da Switch",intro:"Mostra as fotos e os vídeos do álbum (Nintendo/Album) no cartão SD da Nintendo Switch. Você pode baixar o que é mostrado.",step1:"Ative um servidor FTP como o sys-ftpd na Switch (porta 5000)",step2:"Conecte o console e o PC / telefone ao mesmo Wi-Fi",step3:"Digite o endereço IP do console abaixo e pressione “Carregar”",ip:"IP",load:"Carregar",note:"Só é possível ver o álbum do cartão SD. O álbum da memória interna do console não pode ser acessado por FTP. Parar o servidor FTP desconecta o app.",gallery:"Galeria",summary:"{p} fotos · {v} vídeos",back:"Voltar",refresh:"Atualizar",fAll:"Tudo",fPhoto:"Fotos",fVideo:"Vídeos",fMonth:"Mês",viewGrid:"Grade",viewList:"Lista",selCount:"{n} selecionados",zip:"Baixar selecionados (ZIP)",clearSel:"Limpar seleção",empty:"Nenhuma foto ou vídeo (apenas jpg / png / mp4 são mostrados)",download:"Baixar",del:"Excluir",close:"Fechar",cancel:"Cancelar",ok:"OK",loading:"Carregando…",loadFail:"Não foi possível carregar",ipRequired:"Digite o endereço IP",errConnect:"Não foi possível conectar. Verifique se um servidor FTP (como o sys-ftpd) está em execução e se o endereço IP está correto",errNoFolder:"A pasta Nintendo/Album não foi encontrada",errBadIp:"O endereço IP não é válido",errList:"Não foi possível obter a lista",errBadFile:"O arquivo não é válido",errNoSel:"Nenhum arquivo selecionado",dlMsg:"Baixando {name}…",dlDone:"Baixado",dlFail:"Não foi possível baixar",quitMsg:"Concluído. Você pode fechar esta tela.",dDate:"Data da captura",dSize:"Tamanho",dUnknown:"Data desconhecida",srcSD:"Cartão SD"},
+"pl":{home:"Start",quit:"Zamknij",title:"Przeglądaj album Switch",intro:"Pokazuje zdjęcia i filmy z albumu (Nintendo/Album) na karcie SD Nintendo Switch. Wyświetlone elementy można pobierać.",step1:"Włącz serwer FTP, taki jak sys-ftpd, na Switch (port 5000)",step2:"Połącz konsolę i komputer / telefon z tą samą siecią Wi-Fi",step3:"Wpisz poniżej adres IP konsoli i naciśnij „Wczytaj”",ip:"IP",load:"Wczytaj",note:"Przeglądać można tylko album na karcie SD. Album w pamięci wewnętrznej konsoli nie jest dostępny przez FTP. Zatrzymanie serwera FTP rozłączy aplikację.",gallery:"Galeria",summary:"Zdjęć: {p} · Filmów: {v}",back:"Wstecz",refresh:"Odśwież",fAll:"Wszystkie",fPhoto:"Zdjęcia",fVideo:"Filmy",fMonth:"Miesiąc",viewGrid:"Siatka",viewList:"Lista",selCount:"Wybrano: {n}",zip:"Pobierz wybrane (ZIP)",clearSel:"Wyczyść wybór",empty:"Brak zdjęć i filmów (wyświetlane są tylko jpg / png / mp4)",download:"Pobierz",del:"Usuń",close:"Zamknij",cancel:"Anuluj",ok:"OK",loading:"Wczytywanie…",loadFail:"Nie udało się wczytać",ipRequired:"Wpisz adres IP",errConnect:"Nie udało się połączyć. Sprawdź, czy serwer FTP (taki jak sys-ftpd) działa, a adres IP jest poprawny",errNoFolder:"Nie znaleziono folderu Nintendo/Album",errBadIp:"Adres IP jest nieprawidłowy",errList:"Nie udało się pobrać listy",errBadFile:"Plik jest nieprawidłowy",errNoSel:"Nie wybrano pliku",dlMsg:"Pobieranie {name}…",dlDone:"Pobrano",dlFail:"Nie udało się pobrać",quitMsg:"Zakończono. Możesz zamknąć ten ekran.",dDate:"Data wykonania",dSize:"Rozmiar",dUnknown:"Data nieznana",srcSD:"Karta SD"},
+"ko":{home:"홈",quit:"종료",title:"Switch 앨범 보기",intro:"Nintendo Switch의 SD 카드 앨범(Nintendo/Album)에 있는 사진과 동영상을 표시합니다. 표시된 항목은 다운로드할 수 있습니다.",step1:"Switch에서 sys-ftpd 같은 FTP 서버를 켭니다 (포트 5000)",step2:"본체와 PC / 휴대폰을 같은 Wi-Fi에 연결합니다",step3:"본체의 IP 주소를 아래에 입력하고 “불러오기”를 누릅니다",ip:"IP",load:"불러오기",note:"볼 수 있는 것은 SD 카드의 앨범뿐입니다. 본체 저장 메모리의 앨범은 FTP로 가져올 수 없습니다. FTP 서버를 중지하면 연결이 끊깁니다.",gallery:"갤러리",summary:"사진 {p}장 · 동영상 {v}개",back:"뒤로",refresh:"새로고침",fAll:"전체",fPhoto:"사진",fVideo:"동영상",fMonth:"연월",viewGrid:"그리드",viewList:"목록",selCount:"{n}개 선택됨",zip:"선택 항목 다운로드 (ZIP)",clearSel:"선택 해제",empty:"사진과 동영상이 없습니다 (jpg / png / mp4만 표시됩니다)",download:"다운로드",del:"삭제",close:"닫기",cancel:"취소",ok:"확인",loading:"불러오는 중…",loadFail:"불러올 수 없었습니다",ipRequired:"IP 주소를 입력하세요",errConnect:"연결할 수 없었습니다. FTP 서버(sys-ftpd 등)가 실행 중인지, IP 주소가 맞는지 확인하세요",errNoFolder:"Nintendo/Album 폴더를 찾을 수 없습니다",errBadIp:"IP 주소가 올바르지 않습니다",errList:"목록을 가져올 수 없었습니다",errBadFile:"파일이 올바르지 않습니다",errNoSel:"선택된 파일이 없습니다",dlMsg:"{name} 다운로드 중…",dlDone:"다운로드했습니다",dlFail:"다운로드할 수 없었습니다",quitMsg:"종료했습니다. 이 화면을 닫아도 됩니다.",dDate:"촬영 일시",dSize:"크기",dUnknown:"날짜 알 수 없음",srcSD:"SD 카드"},
+"zh-Hans":{home:"主页",quit:"退出",title:"查看 Switch 相册",intro:"显示 Nintendo Switch 的 SD 卡相册（Nintendo/Album）中的照片和视频。显示的内容可以下载。",step1:"在 Switch 上启用 sys-ftpd 等 FTP 服务器（端口 5000）",step2:"将主机与电脑 / 手机连接到同一个 Wi-Fi",step3:"在下方输入主机的 IP 地址，然后点“加载”",ip:"IP",load:"加载",note:"只能查看 SD 卡上的相册。主机内置存储中的相册无法通过 FTP 获取。停止 FTP 服务器后，本应用会断开连接。",gallery:"图库",summary:"照片 {p} 张 · 视频 {v} 个",back:"返回",refresh:"刷新",fAll:"全部",fPhoto:"照片",fVideo:"视频",fMonth:"年月",viewGrid:"网格",viewList:"列表",selCount:"已选 {n} 项",zip:"下载所选 (ZIP)",clearSel:"取消选择",empty:"没有照片和视频（仅显示 jpg / png / mp4）",download:"下载",del:"删除",close:"关闭",cancel:"取消",ok:"确定",loading:"加载中…",loadFail:"无法加载",ipRequired:"请输入 IP 地址",errConnect:"无法连接。请确认 FTP 服务器（如 sys-ftpd）已启动，且 IP 地址正确",errNoFolder:"找不到 Nintendo/Album 文件夹",errBadIp:"IP 地址无效",errList:"无法获取列表",errBadFile:"文件无效",errNoSel:"未选择文件",dlMsg:"正在下载 {name}…",dlDone:"已下载",dlFail:"无法下载",quitMsg:"已退出。可以关闭此页面。",dDate:"拍摄时间",dSize:"大小",dUnknown:"日期未知",srcSD:"SD 卡"},
+"zh-Hant":{home:"主頁",quit:"結束",title:"查看 Switch 相簿",intro:"顯示 Nintendo Switch 的 SD 卡相簿（Nintendo/Album）中的相片和影片。顯示的內容可以下載。",step1:"在 Switch 上啟用 sys-ftpd 等 FTP 伺服器（連接埠 5000）",step2:"將主機與電腦 / 手機連接到同一個 Wi-Fi",step3:"在下方輸入主機的 IP 位址，然後點「載入」",ip:"IP",load:"載入",note:"只能查看 SD 卡上的相簿。主機內置儲存空間中的相簿無法透過 FTP 取得。停止 FTP 伺服器後，本應用程式會中斷連線。",gallery:"圖庫",summary:"相片 {p} 張 · 影片 {v} 個",back:"返回",refresh:"重新整理",fAll:"全部",fPhoto:"相片",fVideo:"影片",fMonth:"年月",viewGrid:"網格",viewList:"清單",selCount:"已選 {n} 項",zip:"下載所選 (ZIP)",clearSel:"取消選取",empty:"沒有相片和影片（僅顯示 jpg / png / mp4）",download:"下載",del:"刪除",close:"關閉",cancel:"取消",ok:"確定",loading:"載入中…",loadFail:"無法載入",ipRequired:"請輸入 IP 位址",errConnect:"無法連線。請確認 FTP 伺服器（如 sys-ftpd）已啟動，且 IP 位址正確",errNoFolder:"找不到 Nintendo/Album 資料夾",errBadIp:"IP 位址無效",errList:"無法取得清單",errBadFile:"檔案無效",errNoSel:"未選取檔案",dlMsg:"正在下載 {name}…",dlDone:"已下載",dlFail:"無法下載",quitMsg:"已結束。可以關閉此畫面。",dDate:"拍攝時間",dSize:"大小",dUnknown:"日期未知",srcSD:"SD 卡"}
+};
+var EXTRA = {
+"ja":{updTitle:"新しい版があります",updCur:"現在の版: ",updNew:"新しい版: ",updNow:"更新する",updLater:"あとで",updReopen:"自動で再起動しない場合は、アプリを開き直してください。",updInstall:"ダウンロードしました。このあとスマホのインストール画面が開くので、画面の指示に従ってインストールしてください。",updPerm:"先に、このアプリからのインストールを許可してください。設定画面が開くので許可して、もう一度「更新する」を押してください。",updDoing:"更新をダウンロードしています…",updFail:"更新できませんでした",ipSave:"IPを保存",ipSavedSel:"保存済みIP",ipSavedH:"保存済み IP",ipSaved:"IPを保存しました"},
+"en":{updTitle:"An update is available",updCur:"Current: ",updNew:"New: ",updNow:"Update now",updLater:"Later",updReopen:"If the app does not restart on its own, please reopen it.",updInstall:"Downloaded. The phone's install screen will open next; follow its instructions to install.",updPerm:"First, allow installs from this app. The settings screen will open; allow it, then press “Update now” again.",updDoing:"Downloading the update…",updFail:"The update failed",ipSave:"Save IP",ipSavedSel:"Saved IPs",ipSavedH:"Saved IP",ipSaved:"IP saved"},
+"fr":{updTitle:"Une mise à jour est disponible",updCur:"Version actuelle : ",updNew:"Nouvelle : ",updNow:"Mettre à jour",updLater:"Plus tard",updReopen:"Si l'application ne redémarre pas toute seule, rouvrez-la.",updInstall:"Téléchargé. L'écran d'installation du téléphone va s'ouvrir ; suivez ses instructions.",updPerm:"Autorisez d'abord les installations depuis cette application. L'écran des réglages va s'ouvrir ; autorisez, puis appuyez à nouveau sur « Mettre à jour ».",updDoing:"Téléchargement de la mise à jour…",updFail:"La mise à jour a échoué",ipSave:"Enregistrer l'IP",ipSavedSel:"IP enregistrées",ipSavedH:"IP enregistrée",ipSaved:"IP enregistrée"},
+"de":{updTitle:"Ein Update ist verfügbar",updCur:"Aktuell: ",updNew:"Neu: ",updNow:"Jetzt aktualisieren",updLater:"Später",updReopen:"Falls die App nicht von selbst neu startet, öffnen Sie sie bitte erneut.",updInstall:"Heruntergeladen. Als Nächstes öffnet sich die Installationsanzeige des Handys; folgen Sie den Anweisungen.",updPerm:"Erlauben Sie zuerst Installationen aus dieser App. Der Einstellungsbildschirm öffnet sich; erlauben Sie es und drücken Sie erneut „Jetzt aktualisieren“.",updDoing:"Update wird heruntergeladen…",updFail:"Das Update ist fehlgeschlagen",ipSave:"IP speichern",ipSavedSel:"Gespeicherte IPs",ipSavedH:"Gespeicherte IP",ipSaved:"IP gespeichert"},
+"it":{updTitle:"È disponibile un aggiornamento",updCur:"Attuale: ",updNew:"Nuova: ",updNow:"Aggiorna ora",updLater:"Più tardi",updReopen:"Se l'app non si riavvia da sola, riaprila.",updInstall:"Scaricato. Si aprirà la schermata di installazione del telefono; segui le istruzioni.",updPerm:"Prima consenti le installazioni da questa app. Si aprirà la schermata delle impostazioni; consenti e premi di nuovo «Aggiorna ora».",updDoing:"Download dell'aggiornamento…",updFail:"Aggiornamento non riuscito",ipSave:"Salva IP",ipSavedSel:"IP salvati",ipSavedH:"IP salvato",ipSaved:"IP salvato"},
+"es":{updTitle:"Hay una actualización disponible",updCur:"Actual: ",updNew:"Nueva: ",updNow:"Actualizar ahora",updLater:"Más tarde",updReopen:"Si la app no se reinicia sola, vuelve a abrirla.",updInstall:"Descargado. A continuación se abrirá la pantalla de instalación del teléfono; sigue sus instrucciones.",updPerm:"Primero permite las instalaciones desde esta app. Se abrirá la pantalla de ajustes; permítelo y pulsa de nuevo «Actualizar ahora».",updDoing:"Descargando la actualización…",updFail:"La actualización falló",ipSave:"Guardar IP",ipSavedSel:"IP guardadas",ipSavedH:"IP guardada",ipSaved:"IP guardada"},
+"ru":{updTitle:"Доступно обновление",updCur:"Текущая версия: ",updNew:"Новая версия: ",updNow:"Обновить",updLater:"Позже",updReopen:"Если приложение не перезапустится само, откройте его снова.",updInstall:"Загружено. Далее откроется экран установки на телефоне; следуйте его инструкциям.",updPerm:"Сначала разрешите установку из этого приложения. Откроется экран настроек; разрешите и снова нажмите «Обновить».",updDoing:"Загрузка обновления…",updFail:"Обновление не удалось",ipSave:"Сохранить IP",ipSavedSel:"Сохранённые IP",ipSavedH:"Сохранённый IP",ipSaved:"IP сохранён"},
+"pt":{updTitle:"Há uma atualização disponível",updCur:"Atual: ",updNew:"Nova: ",updNow:"Atualizar agora",updLater:"Depois",updReopen:"Se o app não reiniciar sozinho, abra-o novamente.",updInstall:"Baixado. A tela de instalação do telefone será aberta em seguida; siga as instruções.",updPerm:"Primeiro, permita instalações deste app. A tela de configurações será aberta; permita e pressione “Atualizar agora” novamente.",updDoing:"Baixando a atualização…",updFail:"A atualização falhou",ipSave:"Salvar IP",ipSavedSel:"IPs salvos",ipSavedH:"IP salvo",ipSaved:"IP salvo"},
+"pl":{updTitle:"Dostępna jest aktualizacja",updCur:"Obecna: ",updNew:"Nowa: ",updNow:"Aktualizuj",updLater:"Później",updReopen:"Jeśli aplikacja nie uruchomi się ponownie sama, otwórz ją jeszcze raz.",updInstall:"Pobrano. Następnie otworzy się ekran instalacji w telefonie; postępuj zgodnie z instrukcjami.",updPerm:"Najpierw zezwól na instalacje z tej aplikacji. Otworzy się ekran ustawień; zezwól i ponownie naciśnij „Aktualizuj”.",updDoing:"Pobieranie aktualizacji…",updFail:"Aktualizacja nie powiodła się",ipSave:"Zapisz IP",ipSavedSel:"Zapisane IP",ipSavedH:"Zapisany IP",ipSaved:"Zapisano IP"},
+"ko":{updTitle:"새 버전이 있습니다",updCur:"현재 버전: ",updNew:"새 버전: ",updNow:"업데이트",updLater:"나중에",updReopen:"앱이 자동으로 재시작되지 않으면 다시 열어 주세요.",updInstall:"다운로드했습니다. 이어서 휴대폰의 설치 화면이 열리니 안내에 따라 설치하세요.",updPerm:"먼저 이 앱에서의 설치를 허용하세요. 설정 화면이 열리면 허용한 뒤 “업데이트”를 다시 누르세요.",updDoing:"업데이트 다운로드 중…",updFail:"업데이트할 수 없었습니다",ipSave:"IP 저장",ipSavedSel:"저장된 IP",ipSavedH:"저장된 IP",ipSaved:"IP를 저장했습니다"},
+"zh-Hans":{updTitle:"有新版本",updCur:"当前版本：",updNew:"新版本：",updNow:"立即更新",updLater:"稍后",updReopen:"如果应用没有自动重启，请重新打开它。",updInstall:"已下载。接下来会打开手机的安装界面，请按提示安装。",updPerm:"请先允许从此应用安装。将打开设置界面，允许后请再次点“立即更新”。",updDoing:"正在下载更新…",updFail:"更新失败",ipSave:"保存 IP",ipSavedSel:"已保存的 IP",ipSavedH:"已保存的 IP",ipSaved:"已保存 IP"},
+"zh-Hant":{updTitle:"有新版本",updCur:"目前版本：",updNew:"新版本：",updNow:"立即更新",updLater:"稍後",updReopen:"如果應用程式沒有自動重新啟動，請重新開啟它。",updInstall:"已下載。接下來會開啟手機的安裝畫面，請依提示安裝。",updPerm:"請先允許從此應用程式安裝。將開啟設定畫面，允許後請再次點「立即更新」。",updDoing:"正在下載更新…",updFail:"更新失敗",ipSave:"儲存 IP",ipSavedSel:"已儲存的 IP",ipSavedH:"已儲存的 IP",ipSaved:"已儲存 IP"}
+};
+for (var _lg in EXTRA) { if (I18N[_lg]) { for (var _k in EXTRA[_lg]) I18N[_lg][_k] = EXTRA[_lg][_k]; } }
+var LANGS = ["ja","en","fr","de","it","es","ru","pt","pl","ko","zh-Hans","zh-Hant"];
+function sysLang(){
+  var nav = (navigator.language || "en").toLowerCase();
+  if (nav.indexOf("zh") === 0) {
+    return (nav.indexOf("tw") >= 0 || nav.indexOf("hk") >= 0 || nav.indexOf("hant") >= 0) ? "zh-Hant" : "zh-Hans";
+  }
+  var base = nav.split("-")[0];
+  for (var i = 0; i < LANGS.length; i++) { if (LANGS[i] === base) return base; }
+  return "en";
+}
+var LANG = "ja";
+try {
+  var savedLang = localStorage.getItem("ns_gal_lang");
+  LANG = (savedLang && I18N[savedLang]) ? savedLang : sysLang();
+} catch (e) { LANG = sysLang(); }
+function t(key){ var d = I18N[LANG] || I18N.en; var s = d[key]; if (s == null) s = I18N.en[key]; return s == null ? key : s; }
+function tf(key, vals){ var s = t(key); for (var k in vals) s = s.split("{" + k + "}").join(String(vals[k])); return s; }
+function errText(code){
+  var map = {connect:"errConnect", nofolder:"errNoFolder", badip:"errBadIp", list:"errList", badfile:"errBadFile", nosel:"errNoSel"};
+  return t(map[code] || "errConnect");
+}
+function applyLang(){
+  document.documentElement.lang = LANG;
+  var els = document.querySelectorAll("[data-i18n]");
+  for (var i = 0; i < els.length; i++) els[i].textContent = t(els[i].getAttribute("data-i18n"));
+  $("dlg-ok").textContent = t("ok");
+  $("lang-sel").value = LANG;
+  $("btn-view").textContent = listView ? t("viewGrid") : t("viewList");
+  updateSummary();
+  if (items.length) renderGallery();
+}
+
+var items = [];
+var selected = {};
+var viewList = [];
+var viewItem = null;
+var galPage = 1;
+var PER = 30;
+var listView = false;
+try { listView = localStorage.getItem("ns_gal_listview") === "1"; } catch (e) {}
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function ip(){ return $("ip").value.trim(); }
+function qs(){ return "ip=" + encodeURIComponent(ip()) + "&lang=" + encodeURIComponent(LANG); }
+function fmtSize(n){ if(!n) return "-"; if(n<1024) return n+" B"; if(n<1048576) return (n/1024).toFixed(1)+" KB"; return (n/1048576).toFixed(1)+" MB"; }
+function fmtTaken(tk){
+  if(!tk || tk.length < 14) return t("dUnknown");
+  return tk.slice(0,4) + "/" + tk.slice(4,6) + "/" + tk.slice(6,8) + " " + tk.slice(8,10) + ":" + tk.slice(10,12) + ":" + tk.slice(12,14);
+}
+
+function saveConn(){ try{ localStorage.setItem("ns_gal_ip", ip()); }catch(e){} }
+function loadConn(){ try{ var a=localStorage.getItem("ns_gal_ip"); if(a) $("ip").value=a; }catch(e){} }
+
+function showPage(name){
+  $("page-home").classList.toggle("hidden", name !== "home");
+  $("page-gallery").classList.toggle("hidden", name !== "gallery");
+  $("btn-home").classList.toggle("hidden", name === "home");
+  window.scrollTo(0,0);
+}
+
+var dlgCb = null;
+function showDlg(msg, okLabel, cb, danger){
+  $("dlg-msg").textContent = msg;
+  $("dlg-ok").textContent = okLabel || t("ok");
+  $("dlg-ok").className = danger ? "danger" : "primary";
+  $("dlg-cancel").style.display = cb ? "" : "none";
+  dlgCb = cb || null;
+  $("dlg-bg").classList.add("open");
+}
+function closeDlg(){ $("dlg-bg").classList.remove("open"); dlgCb = null; }
+$("dlg-cancel").addEventListener("click", closeDlg);
+$("dlg-ok").addEventListener("click", function(){ var cb = dlgCb; closeDlg(); if(cb) cb(); });
+
+function setStatus(id, msg, isErr){
+  var el = $(id); el.textContent = msg || ""; el.className = "status" + (isErr ? " err" : "");
+}
+
+function updateSummary(){
+  var p = 0, v = 0;
+  items.forEach(function(it){ if(it.type === "video") v++; else p++; });
+  $("gal-summary").textContent = items.length ? "(" + tf("summary", {p: p, v: v}) + ")" : "";
+}
+
+function loadGallery(){
+  if(!ip()){ setStatus("home-status", t("ipRequired"), true); return; }
+  saveConn();
+  setStatus("home-status", t("loading"));
+  $("btn-load").disabled = true;
+  fetch("/api/list?" + qs()).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+  .then(function(res){
+    $("btn-load").disabled = false;
+    if(!res.ok){ setStatus("home-status", errText(res.j.error), true); return; }
+    items = res.j.items || [];
+    selected = {};
+    galPage = 1;
+    updateSummary();
+    renderGallery();
+    showPage("gallery");
+    setStatus("home-status", "");
+  }).catch(function(){
+    $("btn-load").disabled = false;
+    setStatus("home-status", t("loadFail"), true);
+  });
+}
+
+function filteredItems(){
+  var ft = $("ftype").value;
+  var fm = $("fmonth").value; // "2025-11" or ""
+  var ym = fm ? fm.replace("-", "") : "";
+  return items.filter(function(it){
+    if (ft !== "all" && it.type !== ft) return false;
+    if (ym && (!it.taken || it.taken.slice(0,6) !== ym)) return false;
+    return true;
+  });
+}
+
+function renderGallery(){
+  var vis = filteredItems();
+  viewList = vis;
+  var pages = Math.max(1, Math.ceil(vis.length / PER));
+  if (galPage > pages) galPage = pages;
+  if (galPage < 1) galPage = 1;
+  var slice = vis.slice((galPage-1)*PER, galPage*PER);
+  var grid = $("grid"), list = $("list");
+  grid.innerHTML = ""; list.innerHTML = "";
+  grid.classList.toggle("hidden", listView);
+  list.classList.toggle("hidden", !listView);
+  if (vis.length === 0){
+    var p = document.createElement("p"); p.className = "muted"; p.textContent = t("empty");
+    (listView ? list : grid).appendChild(p);
+  }
+  slice.forEach(function(it){
+    if (listView) list.appendChild(rowFor(it)); else grid.appendChild(cardFor(it));
+  });
+  renderPages(pages);
+  updateSelBar();
+  setStatus("gal-status", "");
+}
+
+function renderPages(pages){
+  var box = $("pages");
+  box.innerHTML = "";
+  if (pages <= 1) return;
+  for (var i = 1; i <= pages; i++){
+    var b = document.createElement("button");
+    b.textContent = String(i);
+    if (i === galPage) b.className = "cur";
+    (function(n){ b.addEventListener("click", function(){ galPage = n; renderGallery(); }); })(i);
+    box.appendChild(b);
+  }
+}
+
+function cardFor(it){
+  var card = document.createElement("div");
+  card.className = "item";
+  var thumbHtml;
+  if (it.type === "video"){
+    thumbHtml = '<div class="vthumb"><span class="play">▶</span><span>' + esc(t("fVideo")) + '</span></div>';
+  } else {
+    thumbHtml = '<img class="thumb" loading="lazy" src="/api/thumb?' + qs() + '&path=' + encodeURIComponent(it.path) + '" alt="">';
+  }
+  card.innerHTML = thumbHtml +
+    '<div class="meta"><div class="name">' + esc(it.name) + '</div>' +
+    '<div class="sub">' + esc(fmtTaken(it.taken)) + ' · ' + fmtSize(it.size) + '</div>' +
+    '<div class="ops"><input type="checkbox" ' + (selected[it.path] ? "checked" : "") + '>' +
+    '<button data-op="dl">' + esc(t("download")) + '</button></div></div>';
+  wireItem(card, it);
+  return card;
+}
+
+function rowFor(it){
+  var row = document.createElement("div");
+  row.className = "galrow";
+  row.innerHTML =
+    '<input type="checkbox" ' + (selected[it.path] ? "checked" : "") + '>' +
+    '<span class="rname">' + esc(it.name) + '</span>' +
+    '<span class="rdate">' + esc(fmtTaken(it.taken)) + '</span>' +
+    '<span class="rsize">' + fmtSize(it.size) + '</span>' +
+    '<button data-op="dl">' + esc(t("download")) + '</button>';
+  wireItem(row, it);
+  return row;
+}
+
+function wireItem(el, it){
+  var clickTarget = el.querySelector(".thumb") || el.querySelector(".vthumb") || el;
+  clickTarget.addEventListener("click", function(){ openViewer(it); });
+  if (el.classList.contains("galrow")){
+    el.addEventListener("click", function(e){
+      if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+      openViewer(it);
+    });
+  }
+  el.querySelector("input[type=checkbox]").addEventListener("change", function(ev){
+    if(ev.target.checked) selected[it.path]=true; else delete selected[it.path];
+    updateSelBar();
+  });
+  el.querySelector('[data-op="dl"]').addEventListener("click", function(){ downloadOne(it); });
+}
+
+function selPaths(){ return Object.keys(selected); }
+function updateSelBar(){
+  var n = selPaths().length;
+  $("sel-count").textContent = tf("selCount", {n: n});
+  $("btn-zip").disabled = n===0;
+  $("btn-clear-sel").disabled = n===0;
+}
+
+// ---- ダウンロード (「ダウンロード中…」表示つき) ----
+function startDownload(url, displayName){
+  var tok = "d" + Date.now() + Math.floor(Math.random()*1e6);
+  var sep = url.indexOf("?") >= 0 ? "&" : "?";
+  var a = document.createElement("a");
+  a.href = url + sep + "tok=" + tok;
+  a.download = "";
+  document.body.appendChild(a); a.click(); a.remove();
+  $("dl-msg").textContent = tf("dlMsg", {name: displayName});
+  $("dl-bg").classList.add("open");
+  var tries = 0;
+  var timer = setInterval(function(){
+    tries++;
+    fetch("/api/dlstatus?tok=" + tok).then(function(r){ return r.json(); }).then(function(j){
+      if(j.state === "done" || j.state === "err"){
+        clearInterval(timer);
+        $("dl-bg").classList.remove("open");
+        showDlg(j.state === "done" ? t("dlDone") : t("dlFail"), t("ok"), null, false);
+      } else if(tries > 1200){
+        clearInterval(timer);
+        $("dl-bg").classList.remove("open");
+        showDlg(t("dlFail"), t("ok"), null, false);
+      }
+    }).catch(function(){});
+  }, 700);
+}
+function downloadOne(it){
+  closeViewer();
+  startDownload("/api/file?" + qs() + "&path=" + encodeURIComponent(it.path) + "&dl=1", it.name);
+}
+
+function openViewer(it){
+  viewItem = it;
+  var img = $("viewer-img"), vid = $("viewer-video");
+  var url = "/api/file?" + qs() + "&path=" + encodeURIComponent(it.path);
+  if (it.type === "video"){
+    img.style.display = "none"; img.removeAttribute("src");
+    vid.style.display = ""; vid.src = url;
+  } else {
+    vid.style.display = "none"; vid.removeAttribute("src"); try{ vid.pause(); }catch(e){}
+    img.style.display = ""; img.src = url;
+  }
+  $("viewer-info").textContent =
+    it.name + "\n" +
+    (it.type === "video" ? t("fVideo") : t("fPhoto")) + " · " + t("srcSD") + "\n" +
+    t("dDate") + ": " + fmtTaken(it.taken) + "\n" +
+    t("dSize") + ": " + fmtSize(it.size);
+  $("viewer-bg").classList.add("open");
+}
+function closeViewer(){
+  $("viewer-bg").classList.remove("open");
+  var vid = $("viewer-video");
+  try{ vid.pause(); }catch(e){}
+  vid.removeAttribute("src"); $("viewer-img").removeAttribute("src");
+  viewItem = null;
+}
+$("btn-view-close").addEventListener("click", closeViewer);
+$("viewer-bg").addEventListener("click", function(e){ if(e.target === $("viewer-bg")) closeViewer(); });
+$("btn-view-dl").addEventListener("click", function(){ if(viewItem) downloadOne(viewItem); });
+
+// 一覧を取り直して表示を更新する (更新ボタンで使用)
+function refreshGallery(after){
+  fetch("/api/list?" + qs()).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+  .then(function(res){
+    if(!res.ok){ if(after) after(false, res.j && res.j.error); return; }
+    items = res.j.items || [];
+    var keep = {};
+    items.forEach(function(it){ if(selected[it.path]) keep[it.path]=true; });
+    selected = keep;
+    updateSummary();
+    renderGallery();
+    if(after) after(true);
+  }).catch(function(){ if(after) after(false); });
+}
+
+$("btn-load").addEventListener("click", loadGallery);
+$("ip").addEventListener("keydown", function(e){ if(e.key === "Enter") loadGallery(); });
+$("btn-back").addEventListener("click", function(){ showPage("home"); });
+$("btn-home").addEventListener("click", function(){ showPage("home"); });
+$("btn-refresh").addEventListener("click", function(){
+  setStatus("gal-status", t("loading"));
+  refreshGallery(function(ok, err){ if(!ok) setStatus("gal-status", err ? errText(err) : t("loadFail"), true); });
+});
+$("ftype").addEventListener("change", function(){ galPage = 1; renderGallery(); });
+$("fmonth").addEventListener("change", function(){ galPage = 1; renderGallery(); });
+$("btn-view").addEventListener("click", function(){
+  listView = !listView;
+  try{ localStorage.setItem("ns_gal_listview", listView ? "1" : "0"); }catch(e){}
+  $("btn-view").textContent = listView ? t("viewGrid") : t("viewList");
+  renderGallery();
+});
+$("btn-clear-sel").addEventListener("click", function(){ selected = {}; renderGallery(); });
+$("btn-zip").addEventListener("click", function(){
+  var paths = selPaths();
+  if(!paths.length) return;
+  var url = "/api/zip?" + qs() + paths.map(function(p){ return "&p=" + encodeURIComponent(p); }).join("");
+  startDownload(url, "ns-gallery.zip");
+});
+$("btn-quit").addEventListener("click", function(){
+  fetch("/api/quit").catch(function(){});
+  document.body.innerHTML = "";
+  var p = document.createElement("p");
+  p.style.cssText = "padding:24px;font-family:sans-serif";
+  p.textContent = t("quitMsg");
+  document.body.appendChild(p);
+});
+$("lang-sel").addEventListener("change", function(){
+  LANG = $("lang-sel").value;
+  try{ localStorage.setItem("ns_gal_lang", LANG); }catch(e){}
+  applyLang();
+});
+
+// 保存済み IP 一覧 (kaiHEN Installer と同じ方式)
+function savedIps(){ try{ return JSON.parse(localStorage.getItem("ns_ips") || "[]"); }catch(e){ return []; } }
+function renderIpSel(){
+  var sel = $("ipsel"); var cur = sel.value;
+  sel.innerHTML = "";
+  var o0 = document.createElement("option"); o0.value = ""; o0.textContent = t("ipSavedSel"); sel.appendChild(o0);
+  savedIps().forEach(function(v){ var o = document.createElement("option"); o.value = v; o.textContent = v; sel.appendChild(o); });
+  sel.value = cur;
+}
+function saveIpBtn(){
+  var v = $("ip").value.trim(); if(!v) return;
+  var list = savedIps();
+  if(list.indexOf(v) < 0){ list.push(v); try{ localStorage.setItem("ns_ips", JSON.stringify(list)); }catch(e){} }
+  try{ localStorage.setItem("ns_gal_ip", v); }catch(e){}
+  renderIpSel(); $("ipsel").value = v;
+  setStatus("home-status", t("ipSaved") + ": " + v, false);
+}
+function pickIp(){
+  var sel = $("ipsel"); if(!sel.value) return;
+  $("ip").value = sel.value;
+  try{ localStorage.setItem("ns_gal_ip", sel.value); }catch(e){}
+}
+function delIpBtn(){
+  var sel = $("ipsel"); var v = sel.value; if(!v) return;
+  var list = savedIps().filter(function(x){ return x !== v; });
+  try{ localStorage.setItem("ns_ips", JSON.stringify(list)); }catch(e){}
+  renderIpSel();
+  setStatus("home-status", t("del") + ": " + v, false);
+}
+$("btn-ip-save").addEventListener("click", saveIpBtn);
+$("btn-ip-del").addEventListener("click", delIpBtn);
+$("ipsel").addEventListener("change", pickIp);
+$("ip").addEventListener("input", function(){
+  try{ localStorage.setItem("ns_gal_ip", $("ip").value.trim()); }catch(e){}
+});
+
+// 自己更新 (kaiHEN Installer と同じ流れ)
+var IS_ANDROID = /Android/.test(navigator.userAgent || "");
+var updLatest = "";
+function updShow(l1, l2){
+  $("upd-line1").textContent = l1 || "";
+  $("upd-line2").textContent = l2 || "";
+  $("upd-bg").classList.add("open");
+}
+function updHide(){ $("upd-bg").classList.remove("open"); }
+function updBtns(mode){ // offer | busy | ok
+  $("upd-now").style.display = mode === "busy" ? "none" : "";
+  $("upd-later").style.display = mode === "offer" ? "" : "none";
+  $("upd-now").textContent = mode === "ok" ? t("ok") : t("updNow");
+}
+function updCheck(){
+  if(window._updChecked) return;
+  window._updChecked = true;
+  fetch("/api/update/check").then(function(r){ return r.json(); }).then(function(j){
+    if(!j.available) return;
+    updLatest = j.latest;
+    updBtns("offer");
+    updShow(t("updTitle"), t("updCur") + j.current + " / " + t("updNew") + j.latest);
+  }).catch(function(){});
+}
+function updApply(){
+  if(IS_ANDROID && window.NsBridge && window.NsBridge.canInstall && !window.NsBridge.canInstall()){
+    window.NsBridge.requestInstallPermission();
+    updBtns("ok");
+    updShow(t("updTitle"), t("updPerm"));
+    return;
+  }
+  updBtns("busy");
+  updShow(t("updTitle"), t("updDoing"));
+  window._updApk = "";
+  var res = null;
+  var es = new EventSource("/api/update/apply");
+  es.onmessage = function(e){
+    if(e.data.indexOf("UPDATEAPK|") === 0){ window._updApk = e.data.slice(10); return; }
+    if(e.data.indexOf("RESULT|") === 0){ res = e.data === "RESULT|ok"; return; }
+  };
+  es.onerror = function(){
+    es.close();
+    if(res === null) return;
+    if(!res){ updBtns("ok"); updShow(t("updFail"), ""); return; }
+    if(window._updApk){
+      updBtns("ok");
+      updShow(t("updTitle"), t("updInstall"));
+      if(window.NsBridge && window.NsBridge.installUpdate) window.NsBridge.installUpdate();
+    } else {
+      updWaitReload();
+    }
+  };
+}
+function updWaitReload(){
+  var tries = 0;
+  var iv = setInterval(function(){
+    tries++;
+    fetch("/", {cache: "no-store"}).then(function(r){ return r.text(); }).then(function(h){
+      if(h.indexOf("build " + updLatest) >= 0){ clearInterval(iv); location.reload(); }
+    }).catch(function(){});
+    if(tries > 40){ clearInterval(iv); updBtns("ok"); updShow(t("updTitle"), t("updReopen")); }
+  }, 1500);
+}
+$("upd-now").addEventListener("click", function(){
+  if($("upd-now").textContent === t("ok")){ updHide(); return; }
+  updApply();
+});
+$("upd-later").addEventListener("click", updHide);
+
+// Android の戻るボタン用: 閉じる/戻ることができたら true
+window.__nsBack = function(){
+  if($("dl-bg").classList.contains("open")) return true;
+  if($("upd-bg").classList.contains("open")){ updHide(); return true; }
+  if($("dlg-bg").classList.contains("open")){ closeDlg(); return true; }
+  if($("viewer-bg").classList.contains("open")){ closeViewer(); return true; }
+  if(!$("page-gallery").classList.contains("hidden")){ showPage("home"); return true; }
+  return false;
+};
+
+loadConn();
+$("btn-view").textContent = listView ? t("viewGrid") : t("viewList");
+applyLang();
+renderIpSel();
+showPage("home");
+updCheck();
+</script>
+</body>
+</html>
